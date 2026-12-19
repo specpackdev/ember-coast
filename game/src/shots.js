@@ -3,7 +3,7 @@
 // the same game) so a screenshot shows what the game really looks like.
 import { RUNWAY } from './config.js';
 
-function place(game, { x, y, z, heading, speed, throttle, roll = 0, pitch = 0 }) {
+function place(game, { x, y, z, heading, speed, throttle, roll = 0, pitch = 0, vertical = 0 }) {
   const plane = game.plane;
   plane.x = x; plane.y = y; plane.z = z;
   plane.heading = heading;
@@ -11,7 +11,7 @@ function place(game, { x, y, z, heading, speed, throttle, roll = 0, pitch = 0 })
   plane.throttle = throttle;
   plane.roll = roll;
   plane.pitch = pitch;
-  plane.vertical = 0;
+  plane.vertical = vertical;
 }
 
 function beforeRing(game, index, distance, sideways = 0) {
@@ -31,15 +31,15 @@ export function stageShot(name, game) {
 
   if (name === 'rings' || name === 'cover') {
     const index = name === 'cover' ? 2 : 3;
-    const spot = beforeRing(game, index, name === 'cover' ? 205 : 210, name === 'cover' ? 26 : -26);
+    const spot = beforeRing(game, index, name === 'cover' ? 150 : 210, name === 'cover' ? 16 : -26);
     const ring = game.course.rings[index];
     place(game, {
       ...spot,
-      y: ring.y + (name === 'cover' ? 6 : 2),
+      y: ring.y + (name === 'cover' ? 3 : 2),
       heading: Math.atan2(ring.x - spot.x, ring.z - spot.z),
       speed: 84,
       throttle: 0.72,
-      roll: name === 'cover' ? -0.3 : -0.42,
+      roll: name === 'cover' ? -0.35 : -0.42,
       pitch: 0.02,
     });
     game.ringsPassed = index;
@@ -70,14 +70,15 @@ export function stageShot(name, game) {
       return { screen: 'fly' };
     }
     place(game, {
-      x: runway.x - Math.sin(h) * 380 + Math.cos(h) * 14,
-      z: runway.z - Math.cos(h) * 380 - Math.sin(h) * 14,
-      y: runway.altitude + 380 * RUNWAY.slope + 6,
+      x: runway.x - Math.sin(h) * 230 + Math.cos(h) * 10,
+      z: runway.z - Math.cos(h) * 230 - Math.sin(h) * 10,
+      y: runway.altitude + 230 * RUNWAY.slope + 4,
       heading: h,
       speed: 72,
       throttle: 0.42,
       roll: 0.1,
-      pitch: -0.04,
+      pitch: -0.06,
+      vertical: -2.6,
     });
     game.ringsPassed = game.ringsTotal;
     game.mode = 'landing';
