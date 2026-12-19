@@ -31,7 +31,7 @@ export function stageShot(name, game) {
 
   if (name === 'rings' || name === 'cover') {
     const index = name === 'cover' ? 2 : 3;
-    const spot = beforeRing(game, index, name === 'cover' ? 340 : 210, name === 'cover' ? 40 : -26);
+    const spot = beforeRing(game, index, name === 'cover' ? 205 : 210, name === 'cover' ? 26 : -26);
     const ring = game.course.rings[index];
     place(game, {
       ...spot,
@@ -39,7 +39,7 @@ export function stageShot(name, game) {
       heading: Math.atan2(ring.x - spot.x, ring.z - spot.z),
       speed: 84,
       throttle: 0.72,
-      roll: name === 'cover' ? 0.18 : -0.42,
+      roll: name === 'cover' ? -0.3 : -0.42,
       pitch: 0.02,
     });
     game.ringsPassed = index;
