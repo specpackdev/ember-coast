@@ -22,6 +22,11 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Ember Coast's hand-in: game/ and screenshots/ are already plain static files,
+// so this program copies them beside the dossier and writes nothing else. The
+// dossier is the page the judge reads: the screenshots and an outline of the
+// source, so nothing here reorders or prettifies the game's own files.
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
@@ -49,6 +54,12 @@ try {
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+// One line for a local run, so the person flying it knows what was handed over.
+if (!process.exitCode) {
+  const entries = (readdirSync(join(out, 'game'), { recursive: true }) as string[]).length;
+  console.log(`ember-coast: handed over game/ (${entries} entries) and screenshots/; dossier.json written to ${out}`);
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----

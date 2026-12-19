@@ -5,9 +5,9 @@ A sunset coastal flight game for the desktop browser, built for
 bounty. You fly a light jet down the coast through a run of glowing gates, then line up and
 land on the runway before the fuel runs out.
 
-[![Make the best flight game](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/c/best-flight-game-20261219-1200/)
-[![Rank](https://make.fun/badge/best-flight-game-20261219-1200/specpackdev/ember-coast/rank.svg)](https://make.fun/c/best-flight-game-20261219-1200/)
-[![Reward](https://make.fun/badge/best-flight-game-20261219-1200/specpackdev/ember-coast/reward.svg)](https://make.fun/c/best-flight-game-20261219-1200/)
+[![Make the best flight game](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/bounty/best-flight-game-20261219-1200)
+[![Rank](https://make.fun/badge/best-flight-game-20261219-1200/specpackdev/ember-coast/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200)
+[![Reward](https://make.fun/badge/best-flight-game-20261219-1200/specpackdev/ember-coast/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200)
 
 ## Play
 
