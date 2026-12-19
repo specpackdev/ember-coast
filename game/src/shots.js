@@ -1,79 +1,90 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+// The scenes behind ?shot=cover|rings|landing|hud. Each one places the real
+// plane and course in a chosen moment (no fake painting: the renderer draws
+// the same game) so a screenshot shows what the game really looks like.
+import { RUNWAY } from './config.js';
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
-
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
-  }
-  return Infinity;
+function place(game, { x, y, z, heading, speed, throttle, roll = 0, pitch = 0 }) {
+  const plane = game.plane;
+  plane.x = x; plane.y = y; plane.z = z;
+  plane.heading = heading;
+  plane.speed = speed;
+  plane.throttle = throttle;
+  plane.roll = roll;
+  plane.pitch = pitch;
+  plane.vertical = 0;
 }
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
-  }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
+function beforeRing(game, index, distance, sideways = 0) {
+  const ring = game.course.rings[index];
+  const sin = Math.sin(ring.heading), cos = Math.cos(ring.heading);
+  return {
+    x: ring.x - sin * distance + cos * sideways,
+    z: ring.z - cos * distance - sin * sideways,
+  };
 }
 
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+// Apply the named scene to `game` and return the screen and mode to draw.
+export function stageShot(name, game) {
+  game.score = 0;
+  game.fuel = 0.76;
+  game.flightTime = 38.2;
+
+  if (name === 'rings' || name === 'cover') {
+    const index = name === 'cover' ? 2 : 3;
+    const spot = beforeRing(game, index, name === 'cover' ? 340 : 210, name === 'cover' ? 40 : -26);
+    const ring = game.course.rings[index];
+    place(game, {
+      ...spot,
+      y: ring.y + (name === 'cover' ? 6 : 2),
+      heading: Math.atan2(ring.x - spot.x, ring.z - spot.z),
+      speed: 84,
+      throttle: 0.72,
+      roll: name === 'cover' ? 0.18 : -0.42,
+      pitch: 0.02,
+    });
+    game.ringsPassed = index;
+    game.mode = 'rings';
+    game.score = 240;
+    return { screen: 'fly' };
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
+
+  if (name === 'landing' || name === 'hud') {
+    const runway = game.course.runway;
+    const h = runway.heading;
+    if (name === 'hud') {
+      // A low pass along the coast: the instruments doing their work in flight.
+      const ring = game.course.rings[5];
+      const spot = beforeRing(game, 5, 300, 30);
+      place(game, {
+        ...spot,
+        y: ring.y - 20,
+        heading: Math.atan2(ring.x - spot.x, ring.z - spot.z),
+        speed: 76,
+        throttle: 0.6,
+        roll: 0.22,
+        pitch: -0.02,
+      });
+      game.ringsPassed = 5;
+      game.mode = 'rings';
+      game.score = 540;
+      return { screen: 'fly' };
+    }
+    place(game, {
+      x: runway.x - Math.sin(h) * 380 + Math.cos(h) * 14,
+      z: runway.z - Math.cos(h) * 380 - Math.sin(h) * 14,
+      y: runway.altitude + 380 * RUNWAY.slope + 6,
+      heading: h,
+      speed: 72,
+      throttle: 0.42,
+      roll: 0.1,
+      pitch: -0.04,
+    });
+    game.ringsPassed = game.ringsTotal;
+    game.mode = 'landing';
+    game.score = 680;
+    return { screen: 'fly' };
   }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+
+  // Any other name: the title screen over the live coast.
+  return { screen: 'title' };
 }

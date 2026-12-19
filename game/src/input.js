@@ -1,53 +1,58 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// Keyboard and mouse controls. The keyboard is the primary control; the mouse
+// nudges the same axes the way a joystick would, and a held key always wins.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
+const KEYMAP = {
+  ArrowUp: 'pitchUp', KeyW: 'pitchUp',
+  ArrowDown: 'pitchDown', KeyS: 'pitchDown',
+  ArrowLeft: 'turnLeft', KeyA: 'turnLeft',
+  ArrowRight: 'turnRight', KeyD: 'turnRight',
+  ShiftLeft: 'throttleUp', ShiftRight: 'throttleUp',
+  ControlLeft: 'throttleDown', ControlRight: 'throttleDown',
+};
 
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
+export class Input {
+  constructor(canvas) {
+    this.keys = new Set();
+    this.mouse = { x: 0, y: 0, active: false };
+    this.action = null;
 
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+    addEventListener('keydown', (event) => {
+      if (KEYMAP[event.code]) { this.keys.add(KEYMAP[event.code]); event.preventDefault(); }
+      if (event.repeat) return;
+      if (event.code === 'Enter' || event.code === 'Space') this.action = 'confirm';
+      if (event.code === 'KeyR') this.action = 'restart';
+      if (event.code === 'KeyM') this.action = 'mute';
+      if (event.code === 'Escape') this.action = 'menu';
+    });
+    addEventListener('keyup', (event) => {
+      const name = KEYMAP[event.code];
+      if (name) this.keys.delete(name);
+    });
+    canvas.addEventListener('mousemove', (event) => {
+      const rect = canvas.getBoundingClientRect();
+      this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      this.mouse.y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+      this.mouse.active = true;
+    });
+    canvas.addEventListener('mousedown', () => { this.action = this.action ?? 'confirm'; });
+    addEventListener('blur', () => this.keys.clear());
+  }
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+  // The one-shot action (confirm / restart / menu / mute), consumed once.
+  takeAction() {
+    const action = this.action;
+    this.action = null;
+    return action;
+  }
 
-  return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
-    },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
-  };
+  // The three analogue axes, each in [-1, 1]: pitch, turn and throttle.
+  axes() {
+    const held = (name) => (this.keys.has(name) ? 1 : 0);
+    let pitch = held('pitchDown') - held('pitchUp');
+    let turn = held('turnRight') - held('turnLeft');
+    const throttle = held('throttleUp') - held('throttleDown');
+    if (pitch === 0 && this.mouse.active) pitch = Math.max(-1, Math.min(1, this.mouse.y * 1.4));
+    if (turn === 0 && this.mouse.active) turn = Math.max(-1, Math.min(1, this.mouse.x * 1.4));
+    return { pitch, turn, throttle };
+  }
 }
